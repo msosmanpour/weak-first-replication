@@ -1,0 +1,70 @@
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: article3-analysis-20261210-194500
+  namespace: shovan-article3
+  labels:
+    app.kubernetes.io/name: shovan-article3-analysis
+    app.kubernetes.io/component: reproducibility-smoke-test
+spec:
+  backoffLimit: 0
+  activeDeadlineSeconds: 1800
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: shovan-article3-analysis
+        app.kubernetes.io/component: reproducibility-smoke-test
+    spec:
+      restartPolicy: Never
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+        fsGroup: 10001
+        fsGroupChangePolicy: OnRootMismatch
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: analysis
+          image: shovan-article3-analysis:0.1.0
+          imagePullPolicy: Never
+          args:
+            - reproduce
+            - --data-dir
+            - /app/data/provisional/paired_csvs
+            - --manifest
+            - /app/data/provisional/PAIR_DATA_MANIFEST.csv
+            - --output-dir
+            - /app/results/R251755_20261210_194500
+            - --bootstrap-replicates
+            - "1000"
+          env:
+            - name: PYTHONHASHSEED
+              value: "0"
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop:
+                - ALL
+          resources:
+            requests:
+              cpu: 250m
+              memory: 512Mi
+            limits:
+              cpu: "2"
+              memory: 2Gi
+          volumeMounts:
+            - name: results
+              mountPath: /app/results
+            - name: tmp
+              mountPath: /tmp
+      volumes:
+        - name: results
+          persistentVolumeClaim:
+            claimName: article3-results
+        - name: tmp
+          emptyDir:
+            medium: Memory
+            sizeLimit: 64Mi

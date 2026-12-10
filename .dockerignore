@@ -1,0 +1,47 @@
+# Version control and local environments
+.git
+.github
+.venv
+venv
+__pycache__
+*.py[cod]
+.pytest_cache
+.mypy_cache
+.ruff_cache
+
+# Runtime output and archives
+results
+*.zip
+*.7z
+*.tar
+*.gz
+*.log
+
+# Secrets and local configuration
+.env
+.env.*
+secrets
+credentials
+*.pem
+*.key
+*.p12
+*.pfx
+
+# Databases and production content
+*.sqlite
+*.sqlite3
+*.db
+*.sql
+*.dump
+media
+staticfiles
+
+# Research material not required by the statistical container
+manuscript
+data/raw
+data/intermediate
+data/processed
+data/private
+raw_runs
+raw_diagnostics
+checkpoints
