@@ -1,66 +1,90 @@
-﻿# Weak First Replication
+# Weak First Replication
 
-A computational research infrastructure project demonstrating
-containerized execution and reproducible computational workflows.
+**Containerized research workflow infrastructure using Python, Docker, Docker Compose, and Kubernetes.**
 
-## Engineering Overview
+This repository presents the public engineering and deployment documentation for a computational research workflow. It focuses on the software-infrastructure work: packaging a workload, defining container execution, orchestrating a batch job, and retaining generated outputs in persistent storage.
 
-This project demonstrates practical implementation of:
+The repository is an infrastructure and implementation reference. It is not, by itself, a claim that the complete underlying research simulation, all source datasets, or every scientific result can be independently reproduced from this public release.
 
-- Python-based computational workloads
-- Docker image construction
-- Docker Compose
-- Linux container execution
-- Non-root container configuration
-- Kubernetes Jobs
-- Kubernetes Namespaces
-- PersistentVolumeClaims
-- Git and GitHub version control
+## Engineering scope
 
-## Container Infrastructure
+- Python-based computational workload packaging
+- Docker image configuration
+- Docker Compose service configuration
+- Kubernetes Namespace, Job, and PersistentVolumeClaim manifests
+- Persistent storage for generated results
+- Git/GitHub version control and release history
+- SHA-256 checksums for integrity checking of selected artifacts
+- Technical documentation of architecture, deployment, reproducibility scope, and security considerations
 
-The application is packaged into a Docker image and executed
-through a controlled container environment.
+## Repository layout
 
-Docker Compose provides the container orchestration configuration.
+```text
+.
+├── README.md
+├── docker/
+│   └── Dockerfile
+├── compose.yaml
+├── deploy/
+│   └── kubernetes/
+│       ├── namespace.yaml
+│       ├── results-pvc.yaml
+│       └── article3-analysis-job.yaml
+├── docs/
+│   ├── ARCHITECTURE.md
+│   ├── DOCKER.md
+│   ├── KUBERNETES.md
+│   ├── REPRODUCIBILITY.md
+│   ├── SECURITY.md
+│   └── LICENSE-NOTICE.md
+└── examples/
+    └── README.md
+```
 
-## Kubernetes Deployment
+## Container workflow
 
-The demonstrated Kubernetes deployment includes:
+The project includes a Dockerfile and a Docker Compose configuration. The Docker documentation describes the intended image/build configuration and its relationship to the computational workload.
 
-- A dedicated Kubernetes namespace
-- A PersistentVolumeClaim
-- A Kubernetes Job
-- Persistent result storage
+The complete private build context and research inputs are not included in this public repository. Therefore, the Dockerfile and Compose configuration should be treated as configuration references unless the required application source, dependency lock, tests, and input files are separately made available. A successful standalone build from this repository alone is not claimed.
 
-The deployment was executed on a local Docker Desktop Kubernetes cluster.
+## Kubernetes deployment
 
-## Execution Evidence
+The Kubernetes manifests define:
 
-The recorded deployment completed successfully.
+1. A dedicated namespace (`shovan-article3`).
+2. A PersistentVolumeClaim for result storage.
+3. A Kubernetes Job that runs the containerized analysis workload.
 
-The Kubernetes Job reached Complete status.
-The PersistentVolumeClaim reached Bound status.
-Seven expected output artifacts were verified in persistent storage.
+A recorded local deployment on Docker Desktop Kubernetes completed successfully. The Job reached `Complete`, the PersistentVolumeClaim reached `Bound`, and the post-run check found all seven expected output artifacts in the persistent results directory.
 
-## Security
+This is evidence of a successful local Kubernetes batch-job execution. It is not a claim of deployment to a managed cloud cluster, a highly available production cluster, or a multi-node environment.
 
-The public repository is intended for technical review.
+## Reproducibility and evidence boundaries
 
-Private databases, unpublished research datasets, credentials,
-and private execution backups are excluded.
+The public materials document the container and orchestration configuration and summarize a recorded execution. Private research datasets, database contents, unpublished source material, and confidential execution backups are intentionally excluded.
 
-## Scope
+The recorded container run should not be interpreted as a full rerun of the original simulation or as resolution of research-data provenance questions. See [`docs/REPRODUCIBILITY.md`](docs/REPRODUCIBILITY.md) for the scope and limitations of the available evidence.
 
-This repository demonstrates the engineering infrastructure
-and containerized execution workflow.
+## Documentation
 
-It does not claim that all underlying research experiments
-or the complete simulation pipeline are publicly reproduced.
+- [System architecture](docs/ARCHITECTURE.md)
+- [Docker configuration](docs/DOCKER.md)
+- [Kubernetes deployment](docs/KUBERNETES.md)
+- [Reproducibility and evidence scope](docs/REPRODUCIBILITY.md)
+- [Security considerations](docs/SECURITY.md)
+- [License notice](docs/LICENSE-NOTICE.md)
+
+## Security and data handling
+
+Do not commit credentials, access tokens, private datasets, database files, personal information, or private execution backups. Review the security documentation and inspect every file before adding it to the public repository.
 
 ## Author
 
-Mohammad Shovan Osmanpour
+**Mohammad Shovan Osmanpour**
 
-GitHub: https://github.com/msosmanpour
-Website: https://azhinai.ir
+- GitHub: [@msosmanpour](https://github.com/msosmanpour)
+- Website: [azhinai.ir](https://azhinai.ir)
+
+## License
+
+Refer to [`docs/LICENSE-NOTICE.md`](docs/LICENSE-NOTICE.md). The presence of public source files should not be interpreted as granting reuse rights beyond any license explicitly supplied with the repository.
