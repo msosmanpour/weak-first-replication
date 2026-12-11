@@ -1,0 +1,188 @@
+name: Repository CI
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  public-repository-validation:
+    name: Public repository validation
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v7
+
+      - name: Set up Python
+        uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+
+      - name: Install pinned YAML parser
+        run: python -m pip install --disable-pip-version-check --no-input PyYAML==6.0.4
+
+      - name: Validate public repository structure and configuration
+        shell: bash
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+          import re
+          import sys
+          import yaml
+
+          root = Path(".")
+          required_files = [
+              "README.md",
+              ".gitignore",
+              ".dockerignore",
+              "compose.yaml",
+              "docker/Dockerfile",
+              "deploy/kubernetes/namespace.yaml",
+              "deploy/kubernetes/results-pvc.yaml",
+              "deploy/kubernetes/article3-analysis-job.yaml",
+              "docs/ARCHITECTURE.md",
+              "docs/DOCKER.md",
+              "docs/KUBERNETES.md",
+              "docs/REPRODUCIBILITY.md",
+              "docs/SECURITY.md",
+              "docs/LICENSE-NOTICE.md",
+              "examples/README.md",
+          ]
+
+          missing = [name for name in required_files if not (root / name).is_file()]
+          if missing:
+              print("CI_REQUIRED_FILES=FAIL")
+              for name in missing:
+                  print(f"MISSING|{name}")
+              sys.exit(1)
+
+          print(f"CI_REQUIRED_FILES=PASS|{len(required_files)}/{len(required_files)}")
+
+          readme = (root / "README.md").read_text(encoding="utf-8")
+          required_links = [
+              "docs/DOCKER.md",
+              "docs/KUBERNETES.md",
+              "docs/REPRODUCIBILITY.md",
+              "docs/SECURITY.md",
+          ]
+
+          for target in required_links:
+              # Accept Markdown links, inline-code paths, or plain relative
+              # references; verify the README actually points readers to it.
+              if target not in readme:
+                  print(f"CI_README_REFERENCE=FAIL|{target}")
+                  sys.exit(1)
+              print(f"CI_README_REFERENCE=PASS|{target}")
+
+          yaml_files = [
+              Path("compose.yaml"),
+              Path("deploy/kubernetes/namespace.yaml"),
+              Path("deploy/kubernetes/results-pvc.yaml"),
+              Path("deploy/kubernetes/article3-analysis-job.yaml"),
+          ]
+
+          parsed = {}
+          for path in yaml_files:
+              try:
+                  parsed[path.as_posix()] = yaml.safe_load(
+                      path.read_text(encoding="utf-8")
+                  )
+              except Exception as exc:
+                  print(f"CI_YAML_PARSE=FAIL|{path.as_posix()}|{exc}")
+                  sys.exit(1)
+
+              if not isinstance(parsed[path.as_posix()], dict):
+                  print(f"CI_YAML_ROOT=FAIL|{path.as_posix()}")
+                  sys.exit(1)
+
+              print(f"CI_YAML_PARSE=PASS|{path.as_posix()}")
+
+          compose = parsed["compose.yaml"]
+          services = compose.get("services")
+          if not isinstance(services, dict) or "analysis" not in services:
+              print("CI_COMPOSE_STRUCTURE=FAIL|analysis service missing")
+              sys.exit(1)
+
+          analysis = services["analysis"]
+          build = analysis.get("build")
+          if not isinstance(build, dict):
+              print("CI_COMPOSE_STRUCTURE=FAIL|build configuration missing")
+              sys.exit(1)
+
+          if build.get("dockerfile") != "docker/Dockerfile":
+              print("CI_COMPOSE_STRUCTURE=FAIL|unexpected Dockerfile path")
+              sys.exit(1)
+
+          print("CI_COMPOSE_STRUCTURE=PASS")
+
+          expected_kinds = {
+              "deploy/kubernetes/namespace.yaml": "Namespace",
+              "deploy/kubernetes/results-pvc.yaml": "PersistentVolumeClaim",
+              "deploy/kubernetes/article3-analysis-job.yaml": "Job",
+          }
+
+          for filename, expected_kind in expected_kinds.items():
+              document = parsed[filename]
+              metadata = document.get("metadata")
+              if document.get("kind") != expected_kind:
+                  print(f"CI_KUBERNETES_KIND=FAIL|{filename}")
+                  sys.exit(1)
+              if not isinstance(metadata, dict) or not metadata.get("name"):
+                  print(f"CI_KUBERNETES_METADATA=FAIL|{filename}")
+                  sys.exit(1)
+              print(f"CI_KUBERNETES_MANIFEST=PASS|{filename}|{expected_kind}")
+
+          # This first workflow deliberately does not build the image or
+          # execute research code. The public release may omit private or
+          # restricted application inputs; report missing build inputs
+          # transparently rather than claiming a Docker build/test passed.
+          build_inputs = [
+              "requirements.lock",
+              "src",
+              "tests",
+              "data/provisional",
+          ]
+          missing_build_inputs = [
+              name for name in build_inputs if not (root / name).exists()
+          ]
+
+          if missing_build_inputs:
+              note = (
+                  "Docker build and Python unit tests were not run. "
+                  "The public checkout does not contain these build inputs: "
+                  + ", ".join(missing_build_inputs)
+                  + ". This workflow validates public repository structure "
+                    "and configuration only."
+              )
+          else:
+              note = (
+                  "Docker build and Python unit tests are intentionally "
+                  "deferred to a separately reviewed CI stage. This initial "
+                  "workflow validates public repository structure and "
+                  "configuration only."
+              )
+
+          print("CI_SCOPE=REPOSITORY_STRUCTURE_AND_CONFIGURATION")
+          print("CI_DOCKER_BUILD=NOT_RUN")
+          print("CI_PYTHON_TESTS=NOT_RUN")
+
+          summary_path = Path(__import__("os").environ["GITHUB_STEP_SUMMARY"])
+          with summary_path.open("a", encoding="utf-8") as summary:
+              summary.write("## Repository CI scope\n\n")
+              summary.write(note + "\n")
+
+          print("CI_VALIDATION=PASS")
+          PY
